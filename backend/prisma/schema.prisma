@@ -1,0 +1,84 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model User {
+  id         String   @id @default(uuid())
+  name       String
+  email      String   @unique
+  password   String
+  role       String   @default("student") // student | faculty | admin
+  department String   @default("General")
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  bookings     Booking[]  @relation("UserBookings")
+  resolvedBy   Booking[]  @relation("ResolvedBookings")
+  auditActions AuditLog[] @relation("AuditActor")
+}
+
+model Resource {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  type      String   // seminar_hall | lab | conference_room | sports_court | other
+  building  String
+  floor     Int      @default(0)
+  capacity  Int
+  amenities String   @default("[]") // JSON string array
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  bookings  Booking[]
+  slotLocks SlotLock[]
+}
+
+model Booking {
+  id               String    @id @default(uuid())
+  resource         Resource  @relation(fields: [resourceId], references: [id])
+  resourceId       String
+  requestedBy      User      @relation("UserBookings", fields: [requestedById], references: [id])
+  requestedById    String
+  slotDate         String    // YYYY-MM-DD
+  slotStartHour    Int       // 0-23
+  slotDurationHours Int      @default(1)
+  purpose          String
+  attendeeCount    Int       @default(1)
+  status           String    @default("pending") // pending | approved | rejected | cancelled
+  submittedAt      DateTime  @default(now())
+  resolvedAt       DateTime?
+  resolvedBy       User?     @relation("ResolvedBookings", fields: [resolvedById], references: [id])
+  resolvedById     String?
+
+  slotLock  SlotLock?
+  auditLogs AuditLog[]
+}
+
+model SlotLock {
+  id         String   @id @default(uuid())
+  resource   Resource @relation(fields: [resourceId], references: [id])
+  resourceId String
+  booking    Booking  @relation(fields: [bookingId], references: [id])
+  bookingId  String   @unique
+  slotDate   String   // YYYY-MM-DD
+  slotHour   Int
+  lockedAt   DateTime @default(now())
+
+  @@unique([resourceId, slotDate, slotHour])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  booking    Booking  @relation(fields: [bookingId], references: [id])
+  bookingId  String
+  actor      User     @relation("AuditActor", fields: [actorId], references: [id])
+  actorId    String
+  action     String   // submitted | approved | rejected | cancelled | overridden
+  reason     String?
+  occurredAt DateTime @default(now())
+  metadata   String   @default("{}") // JSON snapshot
+}
