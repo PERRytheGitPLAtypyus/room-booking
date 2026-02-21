@@ -1,4 +1,4 @@
-# CampusBook — Room & Resource Booking System
+o# CampusBook — Room & Resource Booking System
 
 A production-grade, full-stack college room booking system built for ForgeAscend V1.0.
 

@@ -12,13 +12,15 @@ const Navbar = () => {
     const navigate = useNavigate();
 
     const handleLogout = () => { logout(); navigate('/login'); };
+    const isAdmin = user?.role === 'admin';
 
     return (
-        <nav className="navbar">
+        <nav className={`navbar${isAdmin ? ' admin-mode' : ''}`}>
             <NavLink to="/resources" className="navbar-brand" style={{ textDecoration: 'none' }}>
                 <div className="brand-icon">🏛️</div>
                 CampusBook
             </NavLink>
+
             <div className="navbar-nav">
                 <NavLink to="/resources" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
                     🏢 Resources
@@ -27,9 +29,12 @@ const Navbar = () => {
                     📋 My Bookings
                 </NavLink>
                 {(user?.role === 'admin' || user?.role === 'faculty') && (
-                    <NavLink to="/admin" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
-                        ⚡ Admin Queue
-                    </NavLink>
+                    <>
+                        <div className="navbar-divider" />
+                        <NavLink to="/admin" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
+                            ⚡ Admin Queue
+                        </NavLink>
+                    </>
                 )}
                 {user?.role === 'admin' && (
                     <NavLink to="/audit" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
@@ -37,10 +42,11 @@ const Navbar = () => {
                     </NavLink>
                 )}
             </div>
+
             <div className="navbar-user">
-                <span className="text-sm text-muted">{user?.name}</span>
+                <span className="text-sm text-muted" style={{ fontWeight: 500 }}>{user?.name}</span>
                 <span className={`role-badge ${user?.role}`}>{user?.role}</span>
-                <button className="btn btn-ghost btn-sm" onClick={handleLogout}>Logout</button>
+                <button className="btn btn-ghost btn-sm" onClick={handleLogout}>Sign out</button>
             </div>
         </nav>
     );
@@ -48,7 +54,11 @@ const Navbar = () => {
 
 const ProtectedRoute = ({ children, roles }) => {
     const { user, loading } = useAuth();
-    if (loading) return <div style={{ padding: '2rem', textAlign: 'center' }}><div className="loading-spinner" /></div>;
+    if (loading) return (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh' }}>
+            <div className="loading-spinner" />
+        </div>
+    );
     if (!user) return <Navigate to="/login" replace />;
     if (roles && !roles.includes(user.role)) return <Navigate to="/resources" replace />;
     return children;

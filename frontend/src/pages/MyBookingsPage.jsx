@@ -5,6 +5,13 @@ import { useAuth } from '../context/AuthContext';
 const formatDateTime = (iso) => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const formatHour = (h) => { const s = h >= 12 ? 'PM' : 'AM'; const d = h % 12 === 0 ? 12 : h % 12; return `${d}:00 ${s}`; };
 
+const STATUS_BORDER = {
+    pending: 'border-status-pending',
+    approved: 'border-status-approved',
+    rejected: 'border-status-rejected',
+    cancelled: 'border-status-cancelled',
+};
+
 export default function MyBookingsPage() {
     const { user } = useAuth();
     const [bookings, setBookings] = useState([]);
@@ -35,8 +42,15 @@ export default function MyBookingsPage() {
     };
 
     const filtered = filter === 'all' ? bookings : bookings.filter(b => b.status === filter);
-
     const counts = bookings.reduce((acc, b) => ({ ...acc, [b.status]: (acc[b.status] || 0) + 1 }), {});
+
+    const FILTER_TABS = [
+        { k: 'all', label: 'All' },
+        { k: 'pending', label: 'Pending' },
+        { k: 'approved', label: 'Approved' },
+        { k: 'rejected', label: 'Rejected' },
+        { k: 'cancelled', label: 'Cancelled' },
+    ];
 
     return (
         <div>
@@ -45,34 +59,57 @@ export default function MyBookingsPage() {
                 <p className="page-subtitle">Track your booking requests and their status</p>
             </div>
 
-            {message && <div className={`alert ${message.includes('cancel') || message.includes('Cancel') ? 'alert-success' : 'alert-error'}`}>{message}</div>}
+            {message && (
+                <div className={`alert ${message.toLowerCase().includes('cancel') ? 'alert-success' : 'alert-error'}`}>
+                    {message}
+                </div>
+            )}
 
-            {/* Status filter tabs */}
-            <div style={{ display: 'flex', gap: 6, marginBottom: 24, flexWrap: 'wrap' }}>
-                {[['all', 'All'], ['pending', 'Pending'], ['approved', 'Approved'], ['rejected', 'Rejected'], ['cancelled', 'Cancelled']].map(([k, label]) => (
-                    <button key={k} className={`btn ${filter === k ? 'btn-primary' : 'btn-secondary'} btn-sm`}
-                        onClick={() => setFilter(k)}>
-                        {label} {k !== 'all' && counts[k] ? `(${counts[k]})` : ''}
-                    </button>
-                ))}
+            {/* Status filter — segmented control */}
+            <div style={{ marginBottom: 20 }}>
+                <div className="segmented-control">
+                    {FILTER_TABS.map(({ k, label }) => (
+                        <button
+                            key={k}
+                            className={`seg-btn ${filter === k ? 'active' : ''}`}
+                            onClick={() => setFilter(k)}
+                        >
+                            {label}
+                            {k !== 'all' && counts[k] ? (
+                                <span style={{
+                                    display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                                    background: filter === k ? 'var(--accent-dim)' : 'var(--border)',
+                                    color: filter === k ? 'var(--accent)' : 'var(--text-muted)',
+                                    borderRadius: 99, fontSize: '0.68rem', fontWeight: 700,
+                                    minWidth: 18, height: 18, padding: '0 5px', marginLeft: 5,
+                                }}>
+                                    {counts[k]}
+                                </span>
+                            ) : null}
+                        </button>
+                    ))}
+                </div>
             </div>
 
             {loading ? (
                 <div className="loading-spinner" />
             ) : filtered.length === 0 ? (
                 <div className="empty-state">
-                    <div className="emoji">📋</div>
+                    <span className="emoji">📋</span>
                     <h3>No bookings found</h3>
-                    <p>Head to Resources to make your first booking</p>
+                    <p>Head to <a href="/resources">Resources</a> to make your first booking</p>
                 </div>
             ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                     {filtered.map(b => (
-                        <div key={b.id} className="card" style={{ borderLeft: `3px solid ${b.status === 'approved' ? 'var(--green)' : b.status === 'pending' ? 'var(--amber)' : b.status === 'rejected' ? 'var(--red)' : 'var(--border)'}` }}>
+                        <div key={b.id} className={`card ${STATUS_BORDER[b.status] || ''}`}>
+                            {/* Header row */}
                             <div className="flex-between" style={{ flexWrap: 'wrap', gap: 10 }}>
                                 <div>
-                                    <div style={{ fontWeight: 700, fontSize: '1rem' }}>{b.resource?.name}</div>
-                                    <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: 2 }}>
+                                    <div style={{ fontWeight: 700, fontSize: '1rem', color: 'var(--text-primary)' }}>
+                                        {b.resource?.name}
+                                    </div>
+                                    <div style={{ color: 'var(--text-muted)', fontSize: '0.82rem', marginTop: 2 }}>
                                         📍 {b.resource?.building}
                                     </div>
                                 </div>
@@ -81,25 +118,28 @@ export default function MyBookingsPage() {
 
                             <div className="divider" style={{ margin: '12px 0' }} />
 
-                            <div className="grid-3" style={{ gap: '0.5rem' }}>
+                            {/* Details grid */}
+                            <div className="grid-3" style={{ gap: '0.75rem' }}>
                                 <div>
-                                    <div className="text-xs text-muted uppercase" style={{ letterSpacing: 0.5, marginBottom: 2 }}>Date & Time</div>
-                                    <div style={{ fontWeight: 600, fontSize: '0.95rem' }}>
+                                    <div className="text-xs text-muted uppercase" style={{ marginBottom: 3 }}>Date &amp; Time</div>
+                                    <div style={{ fontWeight: 600, fontSize: '0.92rem', color: 'var(--text-primary)' }}>
                                         {new Date(b.slotDate + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}
                                     </div>
-                                    <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
+                                    <div style={{ color: 'var(--text-secondary)', fontSize: '0.82rem' }}>
                                         {formatHour(b.slotStartHour)} – {formatHour(b.slotStartHour + b.slotDurationHours)}
                                     </div>
                                 </div>
                                 <div>
-                                    <div className="text-xs text-muted uppercase" style={{ letterSpacing: 0.5, marginBottom: 2 }}>Purpose</div>
-                                    <div style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>{b.purpose}</div>
+                                    <div className="text-xs text-muted uppercase" style={{ marginBottom: 3 }}>Purpose</div>
+                                    <div style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>{b.purpose}</div>
                                 </div>
                                 <div>
-                                    <div className="text-xs text-muted uppercase" style={{ letterSpacing: 0.5, marginBottom: 2 }}>Submitted</div>
-                                    <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{formatDateTime(b.submittedAt)}</div>
+                                    <div className="text-xs text-muted uppercase" style={{ marginBottom: 3 }}>Submitted</div>
+                                    <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums' }}>
+                                        {formatDateTime(b.submittedAt)}
+                                    </div>
                                     {b.resolvedAt && (
-                                        <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                                        <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: 2 }}>
                                             Resolved: {formatDateTime(b.resolvedAt)}
                                             {b.resolvedBy && ` by ${b.resolvedBy.name}`}
                                         </div>
@@ -109,13 +149,22 @@ export default function MyBookingsPage() {
 
                             {/* Audit trail */}
                             {b.auditLogs?.length > 0 && (
-                                <div style={{ marginTop: 12, padding: '10px 12px', background: 'var(--bg-secondary)', borderRadius: 'var(--radius-sm)' }}>
-                                    <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: 6, textTransform: 'uppercase', letterSpacing: 0.5 }}>Status History</div>
-                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                                <div style={{
+                                    marginTop: 12,
+                                    padding: '10px 12px',
+                                    background: 'var(--bg-secondary)',
+                                    borderRadius: 'var(--radius-sm)',
+                                    border: '1px solid var(--border-subtle)',
+                                }}>
+                                    <div className="text-xs text-muted uppercase" style={{ marginBottom: 7 }}>Status History</div>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
                                         {b.auditLogs.map((l, i) => (
-                                            <div key={l.id} style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 4 }}>
-                                                {i > 0 && <span>→</span>}
-                                                <span className={`status-badge ${l.action === 'submitted' ? 'pending' : l.action}`} style={{ fontSize: '0.7rem' }}>
+                                            <div key={l.id} style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                                                {i > 0 && <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>→</span>}
+                                                <span
+                                                    className={`status-badge ${l.action === 'submitted' ? 'pending' : l.action}`}
+                                                    style={{ fontSize: '0.68rem' }}
+                                                >
                                                     {l.action}
                                                 </span>
                                             </div>
@@ -127,10 +176,17 @@ export default function MyBookingsPage() {
                             {/* Cancel action */}
                             {['pending', 'approved'].includes(b.status) && (
                                 <div style={{ marginTop: 12 }}>
-                                    <button className="btn btn-ghost btn-sm" style={{ color: 'var(--red)', borderColor: 'var(--red-border)' }}
+                                    <button
+                                        className="btn btn-ghost btn-sm"
+                                        style={{
+                                            color: 'var(--red-text)',
+                                            borderColor: 'var(--red-border)',
+                                            background: 'var(--red-dim)',
+                                        }}
                                         disabled={cancelling === b.id}
-                                        onClick={() => handleCancel(b.id)}>
-                                        {cancelling === b.id ? 'Cancelling…' : '✕ Cancel Booking'}
+                                        onClick={() => handleCancel(b.id)}
+                                    >
+                                        {cancelling === b.id ? '⏳ Cancelling…' : '✕ Cancel Booking'}
                                     </button>
                                 </div>
                             )}

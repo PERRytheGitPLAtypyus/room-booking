@@ -2,6 +2,12 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
+const ROLE_DOT_COLORS = {
+    Admin: '#D97706',
+    Faculty: '#0D9488',
+    Student: '#7C3AED',
+};
+
 export default function LoginPage() {
     const [tab, setTab] = useState('login');
     const [form, setForm] = useState({ name: '', email: '', password: '', role: 'student', department: 'Computer Science' });
@@ -35,15 +41,22 @@ export default function LoginPage() {
         setTab('login');
     };
 
+    const DEMO_USERS = [
+        { label: 'Admin', email: 'admin@college.edu', pass: 'admin123' },
+        { label: 'Faculty', email: 'faculty.cs@college.edu', pass: 'faculty123' },
+        { label: 'Student', email: 'student1@college.edu', pass: 'student123' },
+    ];
+
     return (
         <div className="auth-page">
             <div className="auth-card">
                 <div className="auth-logo">
                     <div className="brand-icon" style={{ width: 52, height: 52, fontSize: '1.5rem', margin: '0 auto 1rem' }}>🏛️</div>
                     <h1>CampusBook</h1>
-                    <p>Room & Resource Booking System</p>
+                    <p>Room &amp; Resource Booking System</p>
                 </div>
 
+                {/* Tab toggle — styled as pill segmented control */}
                 <div className="auth-tabs">
                     <button className={`auth-tab ${tab === 'login' ? 'active' : ''}`} onClick={() => setTab('login')}>Sign In</button>
                     <button className={`auth-tab ${tab === 'register' ? 'active' : ''}`} onClick={() => setTab('register')}>Register</button>
@@ -79,25 +92,27 @@ export default function LoginPage() {
                         <label className="form-label">Email</label>
                         <input className="form-input" type="email" value={form.email} onChange={e => set('email', e.target.value)} placeholder="you@college.edu" required />
                     </div>
-                    <div className="form-group">
+                    <div className="form-group" style={{ marginBottom: '1.4rem' }}>
                         <label className="form-label">Password</label>
                         <input className="form-input" type="password" value={form.password} onChange={e => set('password', e.target.value)} placeholder="••••••••" required />
                     </div>
                     <button className="btn btn-primary btn-full btn-lg" type="submit" disabled={loading}>
-                        {loading ? 'Please wait…' : tab === 'login' ? 'Sign In' : 'Create Account'}
+                        {loading ? '⏳ Please wait…' : tab === 'login' ? 'Sign In →' : 'Create Account →'}
                     </button>
                 </form>
 
                 <div className="demo-creds mt-2">
-                    <div style={{ fontWeight: 700, marginBottom: 8, color: 'var(--text-secondary)' }}>🔑 Quick Demo Login</div>
-                    {[
-                        { label: 'Admin', email: 'admin@college.edu', pass: 'admin123' },
-                        { label: 'Faculty', email: 'faculty.cs@college.edu', pass: 'faculty123' },
-                        { label: 'Student', email: 'student1@college.edu', pass: 'student123' },
-                    ].map(d => (
-                        <div key={d.label} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 0', borderBottom: '1px solid var(--border-subtle)' }}>
-                            <span><strong>{d.label}</strong> — {d.email}</span>
-                            <button className="btn btn-ghost btn-sm" style={{ fontSize: '0.75rem', padding: '2px 8px' }}
+                    <div style={{ fontWeight: 700, marginBottom: 10, color: 'var(--text-secondary)', fontSize: '0.78rem', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                        🔑 Quick Demo Login
+                    </div>
+                    {DEMO_USERS.map(d => (
+                        <div key={d.label} className="demo-cred-row">
+                            <span>
+                                <span className="demo-cred-dot" style={{ background: ROLE_DOT_COLORS[d.label] }} />
+                                <strong>{d.label}</strong>
+                                <span style={{ color: 'var(--text-muted)', marginLeft: 4, fontSize: '0.78rem' }}>{d.email}</span>
+                            </span>
+                            <button className="btn btn-ghost btn-sm" style={{ fontSize: '0.72rem', padding: '2px 8px' }}
                                 onClick={() => fillDemo(d.email, d.pass)}>Use</button>
                         </div>
                     ))}

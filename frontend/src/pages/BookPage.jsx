@@ -18,7 +18,7 @@ export default function BookPage() {
     const navigate = useNavigate();
 
     const [resource, setResource] = useState(null);
-    const [selectedDate, setSelectedDate] = useState(formatDate(new Date()));
+    const [selectedDate, setSelectedDate] = useState(formatDate(addDays(new Date(), 1)));
     const [availability, setAvailability] = useState(null);
     const [selectedSlots, setSelectedSlots] = useState([]);
     const [loadingAvail, setLoadingAvail] = useState(false);
@@ -44,16 +44,8 @@ export default function BookPage() {
     useEffect(() => { loadAvailability(); }, [loadAvailability]);
 
     const maxDays = user?.role === 'student' ? 7 : 30;
-    const dates = Array.from({ length: maxDays }, (_, i) => formatDate(addDays(new Date(), i)));
+    const dates = Array.from({ length: maxDays }, (_, i) => formatDate(addDays(new Date(), i + 1)));
 
-    const toggleSlot = (hour, state) => {
-        if (state !== 'available' || !['available'].includes(state)) return;
-        setSelectedSlots(prev =>
-            prev.includes(hour) ? prev.filter(h => h !== hour) : [...prev, hour].sort((a, b) => a - b)
-        );
-    };
-
-    // Only allow contiguous selection
     const isContiguous = (slots) => {
         if (slots.length <= 1) return true;
         const sorted = [...slots].sort((a, b) => a - b);
@@ -127,15 +119,24 @@ export default function BookPage() {
         return null;
     };
 
-    if (!resource) return <div className="loading-spinner" />;
+    if (!resource) return (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '4rem' }}>
+            <div className="loading-spinner" />
+        </div>
+    );
 
-    const amenities = Array.isArray(resource.amenities) ? resource.amenities : JSON.parse(resource.amenities || '[]');
+    const amenities = Array.isArray(resource.amenities)
+        ? resource.amenities
+        : JSON.parse(resource.amenities || '[]');
 
     return (
         <div>
+            {/* Breadcrumb + header */}
             <div className="page-header">
-                <Link to="/resources" style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>← Back to Resources</Link>
-                <h1 className="page-title" style={{ marginTop: 8 }}>{resource.name}</h1>
+                <Link to="/resources" style={{ color: 'var(--text-muted)', fontSize: '0.82rem', display: 'inline-flex', alignItems: 'center', gap: 4, marginBottom: 8 }}>
+                    ← Back to Resources
+                </Link>
+                <h1 className="page-title">{resource.name}</h1>
                 <div className="flex gap-1 flex-wrap mt-1">
                     <span className="tag">📍 {resource.building}{resource.floor > 0 ? `, Floor ${resource.floor}` : ''}</span>
                     <span className="tag">👥 {resource.capacity} capacity</span>
@@ -149,53 +150,76 @@ export default function BookPage() {
             <div className="grid-2">
                 {/* Date selector */}
                 <div className="card">
-                    <h3 style={{ fontWeight: 700, marginBottom: 12, fontSize: '0.95rem', color: 'var(--text-secondary)' }}>SELECT DATE</h3>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    <h3 style={{ fontWeight: 700, marginBottom: 14, fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.6px' }}>
+                        Select Date
+                    </h3>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>
                         {dates.map(d => {
                             const dateObj = new Date(d + 'T00:00:00');
-                            const dayName = dateObj.toLocaleDateString('en-IN', { weekday: 'short' });
-                            const dayNum = dateObj.getDate();
-                            const month = dateObj.toLocaleDateString('en-IN', { month: 'short' });
                             return (
-                                <button key={d}
-                                    className={`btn ${selectedDate === d ? 'btn-primary' : 'btn-secondary'} btn-sm`}
-                                    style={{ flexDirection: 'column', padding: '8px 12px', minWidth: 52 }}
-                                    onClick={() => setSelectedDate(d)}>
-                                    <span style={{ fontSize: '0.7rem', opacity: 0.7 }}>{dayName}</span>
-                                    <span style={{ fontSize: '1rem', fontWeight: 800, lineHeight: 1 }}>{dayNum}</span>
-                                    <span style={{ fontSize: '0.7rem', opacity: 0.7 }}>{month}</span>
+                                <button
+                                    key={d}
+                                    className={`date-pill ${selectedDate === d ? 'active' : ''}`}
+                                    onClick={() => setSelectedDate(d)}
+                                >
+                                    <span className="day-name">
+                                        {dateObj.toLocaleDateString('en-IN', { weekday: 'short' })}
+                                    </span>
+                                    <span className="day-num">{dateObj.getDate()}</span>
+                                    <span className="month-name">
+                                        {dateObj.toLocaleDateString('en-IN', { month: 'short' })}
+                                    </span>
                                 </button>
                             );
                         })}
                     </div>
                 </div>
 
-                {/* Legend */}
+                {/* Legend + selection summary */}
                 <div className="card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-                    <h3 style={{ fontWeight: 700, marginBottom: 12, fontSize: '0.95rem', color: 'var(--text-secondary)' }}>LEGEND</h3>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                        {[
-                            { cls: 'available', label: 'Available — click to select' },
-                            { cls: 'pending', label: 'Pending approval' },
-                            { cls: 'approved', label: 'Booked / Locked' },
-                            { cls: 'past', label: 'Past (read-only)' },
-                            { cls: 'my-pending', label: 'Your pending request' },
-                        ].map(({ cls, label }) => (
-                            <div key={cls} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                                <div className={`slot-cell ${cls}`} style={{ width: 60, height: 26, flex: 'none', fontSize: '0.7rem' }} />
-                                <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{label}</span>
-                            </div>
-                        ))}
+                    <div>
+                        <h3 style={{ fontWeight: 700, marginBottom: 14, fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.6px' }}>
+                            Legend
+                        </h3>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+                            {[
+                                { cls: 'available', label: 'Available — click to select' },
+                                { cls: 'pending', label: 'Pending approval' },
+                                { cls: 'approved', label: 'Booked / Locked' },
+                                { cls: 'past', label: 'Past (read-only)' },
+                                { cls: 'my-pending', label: 'Your pending request' },
+                            ].map(({ cls, label }) => (
+                                <div key={cls} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                                    <div
+                                        className={`slot-cell ${cls}`}
+                                        style={{ width: 56, height: 24, flex: 'none', fontSize: '0.65rem', borderRadius: 4 }}
+                                    />
+                                    <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>{label}</span>
+                                </div>
+                            ))}
+                        </div>
                     </div>
+
+                    {/* Selected slot summary */}
                     {selectedSlots.length > 0 && (
-                        <div style={{ marginTop: 16, padding: '12px', background: 'var(--green-dim)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--green-border)' }}>
-                            <div style={{ color: 'var(--green)', fontWeight: 700, fontSize: '0.9rem' }}>
-                                {selectedSlots.length} slot{selectedSlots.length > 1 ? 's' : ''} selected
+                        <div style={{
+                            marginTop: 18,
+                            padding: '14px',
+                            background: 'var(--green-dim)',
+                            borderRadius: 'var(--radius-sm)',
+                            border: '1.5px solid var(--green-border)',
+                        }}>
+                            <div style={{ color: 'var(--green-text)', fontWeight: 700, fontSize: '0.92rem' }}>
+                                ✓ {selectedSlots.length} slot{selectedSlots.length > 1 ? 's' : ''} selected
                             </div>
-                            <div style={{ color: 'var(--text-secondary)', fontSize: '0.82rem' }}>
+                            <div style={{ color: 'var(--text-secondary)', fontSize: '0.82rem', marginTop: 2 }}>
                                 {formatHour(Math.min(...selectedSlots))} – {formatHour(Math.max(...selectedSlots) + 1)}
                             </div>
-                            <button className="btn btn-success btn-sm btn-full" style={{ marginTop: 8 }} onClick={() => setShowModal(true)}>
+                            <button
+                                className="btn btn-success btn-sm btn-full"
+                                style={{ marginTop: 10 }}
+                                onClick={() => setShowModal(true)}
+                            >
                                 Book This Slot →
                             </button>
                         </div>
@@ -206,8 +230,8 @@ export default function BookPage() {
             {/* Availability Grid */}
             <div className="card mt-3">
                 <div className="flex-between mb-2">
-                    <h3 style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-secondary)' }}>
-                        AVAILABILITY — {new Date(selectedDate + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'long', month: 'long', day: 'numeric' })}
+                    <h3 style={{ fontWeight: 700, fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.6px' }}>
+                        Availability — {new Date(selectedDate + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'long', month: 'long', day: 'numeric' })}
                     </h3>
                     <button className="btn btn-ghost btn-sm" onClick={loadAvailability}>🔄 Refresh</button>
                 </div>
@@ -221,11 +245,10 @@ export default function BookPage() {
                             return (
                                 <div key={slot.hour} className="slot-row">
                                     <div className="slot-time-label">{formatHour(slot.hour)}</div>
-                                    <div className="tooltip-wrap" style={{ flex: 1 }}>
+                                    <div className="tooltip-wrap">
                                         <div
                                             className={`slot-cell ${slotState(slot)}`}
                                             onClick={() => handleSlotClick(slot.hour, slot.state)}
-                                            title=""
                                         >
                                             {slotLabel(slot)}
                                         </div>
@@ -236,7 +259,11 @@ export default function BookPage() {
                         })}
                     </div>
                 ) : (
-                    <p className="text-muted">Failed to load availability.</p>
+                    <div className="empty-state" style={{ padding: '2rem' }}>
+                        <span className="emoji">📅</span>
+                        <h3>No availability data</h3>
+                        <p>Failed to load slots — try refreshing</p>
+                    </div>
                 )}
             </div>
 
@@ -246,14 +273,17 @@ export default function BookPage() {
                     <div className="modal-box">
                         <div className="modal-title">📅 Confirm Booking Request</div>
 
-                        <div style={{ background: 'var(--bg-secondary)', borderRadius: 'var(--radius-sm)', padding: 12, marginBottom: 16, fontSize: '0.9rem' }}>
-                            <div><strong>{resource.name}</strong></div>
-                            <div style={{ color: 'var(--text-secondary)' }}>
+                        {/* Booking summary panel */}
+                        <div className="modal-summary-panel">
+                            <div style={{ fontWeight: 700, color: 'var(--text-primary)', marginBottom: 4 }}>{resource.name}</div>
+                            <div style={{ color: 'var(--text-secondary)', fontSize: '0.875rem' }}>
                                 {new Date(selectedDate + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}
                             </div>
-                            <div style={{ color: 'var(--accent)', fontWeight: 600 }}>
-                                {formatHour(Math.min(...selectedSlots))} – {formatHour(Math.max(...selectedSlots) + 1)}
-                                {' '}({selectedSlots.length} hour{selectedSlots.length > 1 ? 's' : ''})
+                            <div style={{ color: 'var(--accent)', fontWeight: 700, marginTop: 4 }}>
+                                🕐 {formatHour(Math.min(...selectedSlots))} – {formatHour(Math.max(...selectedSlots) + 1)}
+                                <span style={{ fontWeight: 400, color: 'var(--text-muted)', marginLeft: 6 }}>
+                                    ({selectedSlots.length} hr{selectedSlots.length > 1 ? 's' : ''})
+                                </span>
                             </div>
                         </div>
 
@@ -276,14 +306,14 @@ export default function BookPage() {
 
                         {user?.role === 'student' && (
                             <div className="alert alert-info" style={{ marginBottom: 0 }}>
-                                ℹ️ Student bookings require admin approval. You'll see the status update in "My Bookings".
+                                ℹ️ Student bookings require admin approval. Track status in "My Bookings".
                             </div>
                         )}
 
                         <div className="modal-actions">
                             <button className="btn btn-ghost" onClick={() => setShowModal(false)} disabled={submitting}>Cancel</button>
                             <button className="btn btn-primary" onClick={handleSubmitBooking} disabled={submitting}>
-                                {submitting ? 'Submitting…' : 'Submit Request'}
+                                {submitting ? '⏳ Submitting…' : 'Submit Request'}
                             </button>
                         </div>
                     </div>
